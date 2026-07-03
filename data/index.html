@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>戏曲字幕控制台</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f0f0e;--surface:#1a1816;--elevated:#24211d;--border:#332e28;--text:#e8e4dd;--dim:#9e9588;--muted:#6b6258;--accent:#c0392b;--gold:#d4a017;--radius:12px;--radius-sm:8px}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;padding:8px;max-width:800px;margin:0 auto}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;gap:8px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px}
+.brand .icon{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#c0392b,#d4a017);display:flex;align-items:center;justify-content:center;font-size:18px}
+.brand h1{font-size:14px;font-weight:600}
+.brand span{font-size:10px;color:var(--dim);display:block}
+.status{display:flex;align-items:center;gap:6px;font-size:11px;padding:4px 10px;border-radius:14px;font-weight:500}
+.status.on{background:rgba(92,184,120,.12);color:#5cb878}
+.status.off{background:rgba(224,85,85,.12);color:#e05555}
+.status .dot{width:7px;height:7px;border-radius:50%}
+.status.on .dot{background:#5cb878}.status.off .dot{background:#e05555}
+.tab-bar{display:flex;gap:4px;margin-bottom:8px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:4px;overflow-x:auto}
+.tab-btn{flex:1;min-width:70px;padding:8px 6px;border:none;border-radius:8px;background:transparent;color:var(--dim);font-size:11px;font-weight:600;cursor:pointer;transition:all .2s;font-family:inherit;white-space:nowrap}
+.tab-btn.active{background:var(--accent);color:#fff}
+.tab-btn:hover:not(.active){color:var(--text)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:8px}
+.panel h3{font-size:11px;font-weight:600;color:var(--dim);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+.sub-preview{background:#000;border-radius:var(--radius-sm);padding:20px 16px;text-align:center;margin-bottom:10px;border:2px solid var(--border);min-height:140px;display:flex;flex-direction:column;justify-content:center}
+.sub-preview .cn-text{font-size:26px;font-weight:700;color:#fff;line-height:1.6;letter-spacing:2px}
+.sub-preview .en-text{font-size:13px;color:#aaa;margin-top:8px;line-height:1.4}
+.sub-preview .sub-placeholder{color:var(--muted);font-size:14px}
+
+.play-info{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--elevated);border-radius:var(--radius-sm);margin-bottom:10px;flex-wrap:wrap;gap:6px}
+.play-info .pi-name{font-weight:600;font-size:13px}
+.play-info .pi-progress{font-size:11px;color:var(--dim)}
+.play-info .pi-badge{padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600}
+.play-info .pi-badge.auto{background:rgba(212,160,23,.15);color:var(--gold)}
+.play-info .pi-badge.manual{background:rgba(110,110,110,.15);color:var(--muted)}
+
+.prog-wrap{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.prog-bar{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:var(--gold);border-radius:2px;transition:width .3s}
+.prog-num{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;width:50px;text-align:right}
+
+.ctrl-row{display:flex;gap:8px;margin-bottom:8px}
+.ctrl-row.center{justify-content:center}
+.jump-row{display:flex;align-items:center;gap:6px;justify-content:center}
+
+.file-item{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--elevated);border-radius:var(--radius-sm);margin-top:4px;border:1px solid transparent;cursor:pointer;transition:all .2s}
+.file-item:hover{border-color:var(--border)}
+.file-item.active{border-color:var(--gold);background:rgba(212,160,23,.06)}
+.file-item .fi-name{font-size:13px;font-weight:600}
+.file-item .fi-info{font-size:10px;color:var(--dim)}
+
+.upload-area{border:2px dashed var(--border);border-radius:var(--radius-sm);padding:20px;text-align:center;margin-top:8px;cursor:pointer;transition:border-color .2s}
+.upload-area:hover{border-color:var(--gold)}
+.upload-area textarea{width:100%;height:120px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;font-family:monospace;padding:8px;margin-top:8px;resize:vertical}
+.upload-area input[type=file]{display:none}
+
+.set-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--elevated);border-radius:var(--radius-sm);margin-top:6px}
+.set-row label{font-size:11px;font-weight:600;width:90px;flex-shrink:0}
+.set-row input[type=range]{flex:1}
+.set-row .set-val{width:50px;text-align:right;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.set-row select{padding:4px 8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;font-family:inherit}
+
+.btn{padding:8px 16px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;font-family:inherit;display:inline-flex;align-items:center;gap:5px}
+.btn-accent{background:var(--accent);color:#fff}.btn-accent:hover{opacity:.9}
+.btn-accent:disabled{opacity:.4;cursor:not-allowed}
+.btn-gold{background:var(--gold);color:#000}.btn-gold:hover{opacity:.9}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{background:rgba(255,255,255,.04)}
+.btn-sm{padding:5px 10px;font-size:10px;border-radius:6px}
+.btn-lg{padding:14px 32px;font-size:18px;border-radius:var(--radius)}
+.btn-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+
+.toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:8px 18px;border-radius:20px;font-size:12px;font-weight:600;background:var(--elevated);color:var(--text);z-index:999;border:1px solid var(--border);pointer-events:none;opacity:0;transition:opacity .3s}
+.toast.show{opacity:1}
+.toast.ok{border-color:#5cb878;color:#5cb878}
+.toast.err{border-color:#e05555;color:#e05555}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+<div class="brand"><div class="icon">&#x1F3AD;</div><div><h1>戏曲字幕控制台</h1><span>棱镜投影 · TFT字幕 · WiFi遥控</span></div></div>
+<div class="status off" id="connStatus"><span class="dot"></span><span id="connText">离线模式</span></div>
+</div>
+
+<div class="tab-bar">
+<button class="tab-btn active" data-tab="ctrl">&#x1F3AC; 演出控制</button>
+<button class="tab-btn" data-tab="scripts">&#x1F4DC; 剧本管理</button>
+<button class="tab-btn" data-tab="settings">&#x2699; 设置</button>
+</div>
+
+<div class="tab-content active" id="tab-ctrl">
+<div class="panel">
+<div class="play-info">
+<span class="pi-name" id="playName">未加载剧本</span>
+<span class="pi-badge manual" id="modeBadge">手动</span>
+<span class="pi-progress" id="subProgress">-/-</span>
+</div>
+<div class="sub-preview" id="subPreview">
+<div class="sub-placeholder">请先选择剧本</div>
+</div>
+<div class="prog-wrap">
+<div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+<span class="prog-num" id="progNum">0/0</span>
+</div>
+<div class="ctrl-row center">
+<button class="btn btn-outline btn-lg" onclick="sendCmd('prev')">&#x25C0;</button>
+<button class="btn btn-accent btn-lg" onclick="toggleAuto()" id="btnAuto">&#x25B6; 自动</button>
+<button class="btn btn-outline btn-lg" onclick="sendCmd('next')">&#x25B6;</button>
+</div>
+<div class="jump-row">
+<span style="font-size:11px;color:var(--dim)">跳转到第</span>
+<input type="number" id="jumpNum" min="1" value="1" style="width:50px;padding:4px 8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px;text-align:center;font-family:inherit">
+<span style="font-size:11px;color:var(--dim)">句</span>
+<button class="btn btn-outline btn-sm" onclick="sendCmd('goto',''+($('#jumpNum').value-1))">跳转</button>
+</div>
+</div>
+</div>
+
+<div class="tab-content" id="tab-scripts">
+<div class="panel"><h3>&#x1F4DC; 已存剧本</h3><div id="fileList"><div style="color:var(--dim);font-size:12px;padding:10px">加载中...</div></div></div>
+<div class="panel"><h3>&#x1F4E4; 上传新剧本</h3>
+<div class="upload-area" id="uploadArea" onclick="$('#fileInput').click()">
+<div style="font-size:24px;margin-bottom:4px">&#x1F4C1;</div><div style="font-size:12px">点击选择 JSON 文件或粘贴内容</div>
+<input type="file" id="fileInput" accept=".json" onchange="uploadFile(this)">
+<textarea id="jsonPaste" placeholder="或直接粘贴 JSON 内容..." onclick="event.stopPropagation()"></textarea>
+<button class="btn btn-gold btn-sm" style="margin-top:8px" onclick="event.stopPropagation();uploadPaste()">上传粘贴内容</button>
+</div></div>
+</div>
+
+<div class="tab-content" id="tab-settings">
+<div class="panel"><h3>&#x2699; 显示设置</h3>
+<div class="set-row"><label>屏幕亮度</label><input type="range" id="brightness" min="10" max="255" value="255" oninput="localSet('brightness',this.value);$('#brightVal').textContent=this.value"><span class="set-val" id="brightVal">255</span></div>
+<div class="set-row"><label>自动间隔</label><input type="range" id="interval" min="2" max="30" value="5" oninput="$('#intVal').textContent=this.value+'s'"><span class="set-val" id="intVal">5s</span><button class="btn btn-outline btn-sm" onclick="localSet('interval',$('#interval').value)">应用</button></div>
+<div class="set-row"><label>英文翻译</label><select id="showEnglish" onchange="localSet('english',this.value)"><option value="1">显示</option><option value="0">隐藏</option></select></div>
+<div class="set-row"><label>屏幕开关</label><select id="displayOn" onchange="localSet('display',this.value)"><option value="1">开启</option><option value="0">关闭</option></select></div>
+<div class="btn-row"><button class="btn btn-outline btn-sm" onclick="saveConfig()">&#x1F4BE; 保存配置</button></div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+<canvas id="renderCanvas" width="240" height="130" style="display:none"></canvas>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+let toastTimer, autoTimer;
+let state={playName:'',subIndex:0,totalSubs:0,autoMode:false,interval:5,brightness:255,showEnglish:true,displayOn:true,cn:'',en:''};
+
+// ============ Built-in plays ============
+const BUILTIN_PLAYS = {
+  'mudan.json': {
+    name: '牡丹亭·游园惊梦',
+    subs: [
+      {cn:'梦回莺啭',en:'Awakened by the oriole\'s song'},
+      {cn:'乱煞年光遍',en:'Spring light dazzles everywhere'},
+      {cn:'人立小庭深院',en:'I stand in the deep courtyard alone'},
+      {cn:'炷尽沉烟',en:'Incense burns to ash'},
+      {cn:'抛残绣线',en:'Embroidery threads lie scattered'},
+      {cn:'恁今春关情似去年',en:'This spring stirs the heart as last year did'},
+      {cn:'袅晴丝吹来闲庭院',en:'Gossamer threads drift through the quiet court'},
+      {cn:'摇漾春如线',en:'Spring ripples like threads of silk'},
+      {cn:'停半晌整花钿',en:'Pausing to adjust my hair ornaments'},
+      {cn:'没揣菱花偷人半面',en:'Caught my reflection in the mirror'},
+      {cn:'迤逗的彩云偏',en:'My hair knot has slipped askew'},
+      {cn:'步香闺怎便把全身现',en:'How can I show myself fully from my boudoir'},
+      {cn:'原来姹紫嫣红开遍',en:'The flowers are in full bloom'},
+      {cn:'似这般都付与断井颓垣',en:'Yet all abandoned to crumbling wells and ruined walls'},
+      {cn:'良辰美景奈何天',en:'What a fine day this is, yet what good does it do'},
+      {cn:'赏心乐事谁家院',en:'Whose garden holds true joy and delight'}
+    ]
+  },
+  'guifei.json': {
+    name: '贵妃醉酒·海岛冰轮',
+    subs: [
+      {cn:'海岛冰轮初转腾',en:'The icy moon rises over the sea isle'},
+      {cn:'见玉兔',en:'Behold the jade hare'},
+      {cn:'玉兔又早东升',en:'The jade hare ascends the eastern sky'},
+      {cn:'那冰轮离海岛',en:'The icy moon leaves the sea isle'},
+      {cn:'乾坤分外明',en:'Heaven and earth are brightly lit'},
+      {cn:'皓月当空',en:'The bright moon hangs overhead'},
+      {cn:'恰便似嫦娥离月宫',en:'Just like Chang\'e descending from her moon palace'},
+      {cn:'奴似嫦娥离月宫',en:'I am like Chang\'e leaving the moon palace'},
+      {cn:'好一似嫦娥下九重',en:'As if Chang\'e descends from the ninth heaven'},
+      {cn:'清清冷落在广寒宫',en:'Cold and lonely in the vast Moon Palace'},
+      {cn:'玉石桥斜倚把栏杆靠',en:'Leaning against the jade bridge railing'},
+      {cn:'鸳鸯来戏水',en:'Mandarin ducks play in the water'},
+      {cn:'金色鲤鱼在水面朝',en:'Golden carp leap toward the water\'s surface'},
+      {cn:'长空雁',en:'Wild geese cross the vast sky'},
+      {cn:'雁儿飞',en:'The geese fly on'},
+      {cn:'闻奴的声音落花荫',en:'Hearing my voice, they land among the flowers'}
+    ]
+  }
+};
+
+// ============ State ============
+let allPlays = {...BUILTIN_PLAYS};
+let connected = false;
+
+function toast(msg,type){
+  const el=$('#toast');el.textContent=msg;el.className='toast show '+(type||'');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2000);
+}
+
+async function tryAPI(path, opts){
+  try{
+    const r=await fetch(path,opts);
+    if(r.ok){connected=true;$('#connStatus').className='status on';$('#connText').textContent='已连接';return r;}
+    throw new Error('status '+r.status);
+  }catch(e){connected=false;$('#connStatus').className='status off';$('#connText').textContent='离线模式';return null;}
+}
+
+// ============ Commands ============
+function sendCmd(key,val){
+  val=val||'1';
+  if(connected){
+    const body=new URLSearchParams();body.append(key,val);
+    tryAPI('/api/control',{method:'POST',body});
+  }
+  // Local state update
+  if(key==='next'&&state.totalSubs>0) state.subIndex=(state.subIndex+1)%state.totalSubs;
+  else if(key==='prev'&&state.totalSubs>0) state.subIndex=(state.subIndex-1+state.totalSubs)%state.totalSubs;
+  else if(key==='goto'){const i=parseInt(val);if(i>=0&&i<state.totalSubs)state.subIndex=i;}
+  else if(key==='auto'){state.autoMode=(val==='1');if(state.autoMode)startAutoTimer();else stopAutoTimer();}
+  else if(key==='interval') state.interval=parseInt(val);
+  else if(key==='brightness') state.brightness=parseInt(val);
+  else if(key==='english') state.showEnglish=(val==='1');
+  else if(key==='display') state.displayOn=(val==='1');
+  if(key==='next'||key==='prev'||key==='goto') updateCN();
+  updateUI();
+}
+
+function localSet(key,val){
+  sendCmd(key,val);
+  updateUI();
+}
+
+function toggleAuto(){
+  sendCmd('auto',state.autoMode?'0':'1');
+}
+
+function startAutoTimer(){
+  stopAutoTimer();
+  autoTimer=setInterval(()=>{
+    if(state.totalSubs>0){
+      state.subIndex=(state.subIndex+1)%state.totalSubs;
+      updateCN();updateUI();
+    }
+  },state.interval*1000);
+}
+
+function stopAutoTimer(){clearInterval(autoTimer);}
+
+function updateCN(){
+  if(state.subIndex>=0&&state.subIndex<state.totalSubs){
+    state.cn=allPlays[Object.keys(allPlays).find(k=>allPlays[k].name===state.playName)]?.subs[state.subIndex]?.cn||'';
+    state.en=allPlays[Object.keys(allPlays).find(k=>allPlays[k].name===state.playName)]?.subs[state.subIndex]?.en||'';
+  }
+}
+
+// ============ Bitmap render (for ESP32 mode) ============
+function renderCnBitmap(text){
+  const c=$('#renderCanvas'),ctx=c.getContext('2d');
+  ctx.fillStyle='#000';ctx.fillRect(0,0,c.width,c.height);
+  ctx.fillStyle='#fff';ctx.textBaseline='top';
+  const lines=text.split('\n');
+  let fontSize=lines.length<=2?42:36;
+  ctx.font='bold '+fontSize+'px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+  let totalH=0;
+  lines.forEach(l=>{const m=ctx.measureText(l);totalH+=fontSize+4;});
+  let y=(c.height-totalH)/2;
+  lines.forEach(l=>{const m=ctx.measureText(l);ctx.fillText(l,(c.width-m.width)/2,y);y+=fontSize+4;});
+  const imgData=ctx.getImageData(0,0,c.width,c.height);
+  const bytes=[c.width&0xFF,(c.width>>8)&0xFF,c.height&0xFF,(c.height>>8)&0xFF];
+  for(let py=0;py<c.height;py++){
+    for(let px=0;px<c.width;px+=8){
+      let b=0;
+      for(let bit=0;bit<8;bit++){
+        if(px+bit<c.width){
+          const i=((py*c.width)+(px+bit))*4;
+          b|=(imgData.data[i]>128?(0x80>>bit):0);
+        }
+      }
+      bytes.push(b);
+    }
+  }
+  let b64='';
+  for(let i=0;i<bytes.length;i+=3){
+    const a=bytes[i],b2=i+1<bytes.length?bytes[i+1]:0,c2=i+2<bytes.length?bytes[i+2]:0;
+    b64+='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[a>>2];
+    b64+='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[((a&3)<<4)|(b2>>4)];
+    b64+='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[((b2&15)<<2)|(c2>>6)];
+    b64+='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[c2&63];
+  }
+  return b64;
+}
+
+async function sendBitmap(text){
+  if(!connected)return;
+  const b64=renderCnBitmap(text);
+  try{await fetch('/api/display',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'bmp='+encodeURIComponent(b64)});}catch(e){}
+}
+
+// ============ UI ============
+function updateUI(){
+  $('#playName').textContent=state.playName||'未加载剧本';
+  $('#subProgress').textContent=state.totalSubs>0?(state.subIndex+1)+'/'+state.totalSubs:'-/-';
+  $('#modeBadge').textContent=state.autoMode?'自动 '+state.interval+'s':'手动';
+  $('#modeBadge').className='pi-badge '+(state.autoMode?'auto':'manual');
+  $('#btnAuto').textContent=state.autoMode?'⏸ 暂停自动':'▶ 自动';
+  $('#progNum').textContent=state.totalSubs>0?(state.subIndex+1)+'/'+state.totalSubs:'0/0';
+  $('#brightVal').textContent=state.brightness;$('#intVal').textContent=state.interval+'s';
+  $('#showEnglish').value=state.showEnglish?'1':'0';
+  $('#displayOn').value=state.displayOn?'1':'0';
+  $('#brightness').value=state.brightness;$('#interval').value=state.interval;
+  const pct=state.totalSubs>0?(state.subIndex/state.totalSubs*100):0;
+  $('#progFill').style.width=pct+'%';$('#jumpNum').max=state.totalSubs||1;
+  if(state.cn){
+    $('#subPreview').innerHTML='<div class="cn-text">'+escHtml(state.cn)+'</div>'+
+      (state.showEnglish&&state.en?'<div class="en-text">'+escHtml(state.en)+'</div>':'');
+    sendBitmap(state.cn);
+  }else{$('#subPreview').innerHTML='<div class="sub-placeholder">请先选择剧本</div>'}
+}
+
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// ============ Play management ============
+function loadFiles(){
+  const list=$('#fileList');
+  const files=Object.keys(allPlays);
+  if(files.length===0){list.innerHTML='<div style="color:var(--dim);font-size:12px;padding:10px">暂无剧本，请上传</div>';return}
+  list.innerHTML=files.map(f=>{
+    const p=allPlays[f];
+    return '<div class="file-item'+(p.name===state.playName?' active':'')+'" onclick="loadPlay(\''+f+'\')"><div><span class="fi-name">'+escHtml(p.name)+'</span><br><span class="fi-info">'+p.subs.length+'句</span></div><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();deleteFile(\''+f+'\')">&#x1F5D1;</button></div>';
+  }).join('');
+
+  // Also try fetching from ESP32
+  if(connected){
+    tryAPI('/api/files').then(async r=>{
+      if(!r)return;
+      const d=await r.json();
+      if(d.files) d.files.forEach(f=>{if(!allPlays[f]) allPlays[f]=null;}); // mark as remote
+      loadFiles();
+    });
+  }
+}
+
+function loadPlay(file){
+  stopAutoTimer();
+  const play=allPlays[file];
+  if(play){
+    state.playName=play.name;
+    state.totalSubs=play.subs.length;
+    state.subIndex=0;
+    state.autoMode=false;
+    updateCN();updateUI();
+    toast('已加载: '+play.name+' ('+play.subs.length+'句)','ok');
+    loadFiles();
+  }
+  // Also try from ESP32
+  if(connected){
+    const body=new URLSearchParams();body.append('file',file);
+    tryAPI('/api/load',{method:'POST',body}).then(async r=>{
+      if(!r)return;
+      const d=await r.json();
+      if(d.ok){state.playName=d.name;state.totalSubs=d.total;state.subIndex=0;state.autoMode=false;updateUI();}
+    });
+  }
+}
+
+function deleteFile(file){
+  if(!confirm('删除 '+file+' ?'))return;
+  if(allPlays[file]&&BUILTIN_PLAYS[file]){toast('内置剧本不可删除','err');return;}
+  delete allPlays[file];
+  if(state.playName&&!Object.values(allPlays).some(p=>p&&p.name===state.playName)){
+    state.playName='';state.totalSubs=0;state.subIndex=0;state.cn='';state.en='';stopAutoTimer();
+  }
+  updateUI();loadFiles();
+  if(connected) tryAPI('/api/delete',{method:'POST',body:new URLSearchParams({file:file})});
+}
+
+function uploadFile(input){
+  const file=input.files[0];if(!file)return;const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const play=JSON.parse(reader.result);
+      if(!play.name||!play.subs){toast('JSON 格式错误：需要 name 和 subs 字段','err');return}
+      allPlays[file.name.replace(/\.[^.]+$/,'')+'.json']=play;
+      loadFiles();toast('上传成功: '+play.name,'ok');
+      // Also upload to ESP32
+      if(connected){
+        const body=new URLSearchParams();body.append('filename',file.name);body.append('content',reader.result);
+        tryAPI('/api/upload',{method:'POST',body});
+      }
+    }catch(e){toast('JSON 解析失败','err')}
+  };reader.readAsText(file);
+}
+
+function uploadPaste(){
+  const content=$('#jsonPaste').value.trim();if(!content){toast('请粘贴JSON内容','err');return}
+  const name=prompt('剧本文件名（不含扩展名）:','new-play');if(!name)return;
+  try{
+    const play=JSON.parse(content);
+    if(!play.name||!play.subs){toast('JSON 格式错误：需要 name 和 subs 字段','err');return}
+    allPlays[name+'.json']=play;loadFiles();$('#jsonPaste').value='';toast('上传成功: '+play.name,'ok');
+    if(connected){
+      const body=new URLSearchParams();body.append('filename',name+'.json');body.append('content',content);
+      tryAPI('/api/upload',{method:'POST',body});
+    }
+  }catch(e){toast('JSON 解析失败','err')}
+}
+
+// ============ Config persistence ============
+function saveConfig(){
+  const cfg={brightness:state.brightness,interval:state.interval,showEnglish:state.showEnglish};
+  localStorage.setItem('operaConfig',JSON.stringify(cfg));
+  toast('配置已保存到浏览器','ok');
+}
+
+function loadConfig(){
+  try{
+    const cfg=JSON.parse(localStorage.getItem('operaConfig'));
+    if(cfg){
+      if(cfg.interval){$('#interval').value=cfg.interval;$('#intVal').textContent=cfg.interval+'s';state.interval=cfg.interval;}
+      if(cfg.brightness){$('#brightness').value=cfg.brightness;$('#brightVal').textContent=cfg.brightness;state.brightness=cfg.brightness;}
+      if(cfg.showEnglish!==undefined){$('#showEnglish').value=cfg.showEnglish?'1':'0';state.showEnglish=cfg.showEnglish;}
+    }
+  }catch(e){}
+}
+
+// ============ Tabs ============
+$$('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    $$('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    $$('.tab-content').forEach(c=>c.classList.remove('active'));
+    $('#tab-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='scripts')loadFiles();
+  });
+});
+
+// ============ Keyboard ============
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();sendCmd('next');}
+  if(e.key==='ArrowLeft'){e.preventDefault();sendCmd('prev');}
+  if(e.key==='a'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();toggleAuto();}
+});
+
+// ============ Init ============
+function init(){
+  loadConfig();
+  // Try connecting to ESP32; if fail, use built-in plays
+  tryAPI('/api/state').then(async r=>{
+    if(r){
+      const d=await r.json();
+      state=d;updateUI();
+      // Load remote file list
+      const fr=await tryAPI('/api/files');
+      if(fr){const fd=await fr.json();if(fd.files)fd.files.forEach(f=>{if(!allPlays[f])allPlays[f]=null;});}
+    }
+    // Auto-load first built-in play
+    const files=Object.keys(allPlays);
+    if(files.length>0&&!state.playName)loadPlay(files[0]);
+    if(!state.cn)loadPlay(files[0]);
+    loadFiles();
+    setInterval(async()=>{
+      const r=await tryAPI('/api/state');
+      if(r){const d=await r.json();state=d;updateUI();}
+    },800);
+  });
+}
+
+init();
+</script>
+</body>
+</html>
